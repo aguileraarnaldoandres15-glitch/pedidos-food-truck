@@ -40,6 +40,30 @@
   border-color: var(--color-primary);
 }
 
+.field input[aria-invalid='true'] {
+  border-color: var(--color-error);
+  background-color: var(--color-error-bg);
+}
+
+.field input[aria-invalid='true']:focus-visible {
+  outline-color: var(--color-error);
+}
+
+.field__error {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--color-error);
+}
+
+.order-form__alert {
+  margin: 0;
+  padding: 0.75rem 0.875rem;
+  color: var(--color-error);
+  background-color: var(--color-error-bg);
+  border: 1px solid var(--color-error-border);
+  border-radius: var(--radius);
+}
+
 .order-form__items {
   display: grid;
   gap: 0.75rem;
