@@ -152,3 +152,130 @@ docs: documentar contrato real de la API en docs/api.md
 git checkout main
 git merge docs/api-contract
 git push origin main
+
+
+# Frontend
+
+Prompts 9 Para el Historial:
+## Prompt 9 · Verificación inicial del contexto del frontend
+**Herramienta:** Claude Code (VS Code) + MCP de Trello  
+**Rama:** `feature/frontend-pedidos`
+
+**Prompt utilizado:**
+> Leé las 5 tarjetas (`FOOD-01` a `FOOD-05`) del tablero de Trello **Pedidos Food Truck** por MCP, `CLAUDE.md`, `frontend/CLAUDE.md`, `docs/api.md`, `docs/test-plan.md` y los archivos actuales de `frontend/src/`. [...] Primero explicame qué entendiste. No escribas código ni modifiques archivos hasta que lo apruebe.
+
+**Verificación realizada:**
+- Claude leyó las 5 tarjetas de la lista "En curso", los dos `CLAUDE.md`, el contrato de `docs/api.md`, el plan de pruebas y el estado real de `frontend/src` (solo `App.jsx`, `orderFormValidation.js` y los 22 `it.todo` de componentes).
+- Detectó dos puntos a resolver antes de codificar: los tests de `OrderForm` hablaban de "llamar a `api.createOrder`" aunque los componentes no pueden llamar a la API, y `App.test.jsx` iba a llamar al backend real porque Vitest carga `frontend/.env`.
+
+Prompts 10 Para el Historial:
+## Prompt 10 · Plan global del frontend
+**Herramienta:** Claude Code (VS Code)  
+**Rama:** `feature/frontend-pedidos`
+
+**Prompt utilizado:**
+> Diseñar e implementar el frontend completo de **Pedidos Food Truck** para las historias `FOOD-01` a `FOOD-05` del tablero de Trello, convirtiendo los 22 `it.todo` de componentes en tests reales en verde y conectando la interfaz con la API real. [...] Primero, solo el plan: árbol de archivos, props y eventos de cada componente, mapeo de llamadas a los endpoints de `docs/api.md`, cómo se resuelven los 4 estados en ambas vistas, cómo se simula `services/api.js` en los tests y orden propuesto de historias. Esperá mi aprobación antes de escribir código.
+
+**Plan revisado y ajustes aplicados antes de aprobar:**
+- Aprobé la arquitectura `services/api.js` → `hooks/useOrders.js` → `pages/OrdersPage.jsx` → componentes que solo reciben props (`OrderForm`, `OrderList`, `OrderCard`), con CSS plano y sin librerías nuevas.
+- Aprobé agregar `vi.mock('./services/api.js')` en `App.test.jsx` para aislarlo de la red sin cambiar lo que comprueba.
+- Aprobé probar `OrderForm` pasándole `api.createOrder` simulada como `onSubmit`.
+- Pedí incluir el botón accesible "Quitar ítem N" cuando hay más de un ítem.
+- Decidí no agregar tests fuera de los 22 `it.todo` planificados.
+- Orden de trabajo: `FOOD-02`, `FOOD-01`, `FOOD-05`, `FOOD-03`, `FOOD-04`, de a una historia por vez (tests en rojo → implementación mínima → verde → prueba en el navegador y commit).
+
+Prompts 11 Para el Historial:
+## Prompt 11 · Frontend de FOOD-02 (listado de pendientes y estados de pantalla)
+**Herramienta:** Claude Code (VS Code) + MCP de Trello  
+**Rama:** `feature/frontend-pedidos`
+
+**Prompt utilizado:**
+> Arrancá únicamente con el **Paso 1: historia `FOOD-02`** (mostrar listado de pedidos pendientes y los estados de cargando, vacío y error). [...] Convertí los 4 `it.todo` de `FOOD-02` en tests reales, ejecutá `npm test` y mostrame que fallan, implementá lo mínimo necesario, dejá un comentario en la tarjeta `FOOD-02` y detenete para que lo pruebe en el navegador y haga el commit.
+
+**Decisiones aplicadas:**
+- `api.js` con un helper `request` que devuelve `data`, convierte `{ error }` en un `Error` con el `message` del contrato y da mensajes en español ante fallas de red.
+- `useOrders` con estados `loading` / `error` / `success` (el vacío se deriva de la lista vacía) y descarte de respuestas tras desmontar.
+- El mock de `App.test.jsx` devuelve una promesa pendiente para que la pantalla quede en "Cargando pedidos…" sin actualizaciones posteriores al test.
+- Resultado: 39 tests en verde y 18 `it.todo`.
+
+Prompts 12 Para el Historial:
+## Prompt 12 · Frontend de FOOD-01 (formulario para crear pedidos)
+**Herramienta:** Claude Code (VS Code) + MCP de Trello  
+**Rama:** `feature/frontend-pedidos`
+
+**Prompt utilizado:**
+> Continuá únicamente con el **Paso 2: historia `FOOD-01`** (formulario para crear pedidos con uno o varios ítems). [...] Implementá lo mínimo necesario: `createOrder` en `services/api.js`, `OrderForm.jsx` + `OrderForm.css` (con botón "Agregar ítem" y botón accesible "Quitar ítem N" cuando hay más de 1 ítem, sin mostrar ni enviar `total`) y `addOrder` en `useOrders.js` conectado a `OrdersPage.jsx`.
+
+**Decisiones aplicadas:**
+- El test de remontado (simula recarga) ya pasaba por `FOOD-02`, como se había anticipado en el plan.
+- Formulario controlado con etiquetas accesibles por ítem ("Nombre del ítem N", etc.), ids estables por fila y `noValidate`; los datos se normalizan con `validateOrderForm` antes de enviarlos.
+- El pedido creado se agrega al final de los pendientes (orden de llegada); el formulario se limpia al crear y conserva los datos si falla.
+- Resultado: 43 tests en verde y 14 `it.todo`.
+
+Prompts 13 Para el Historial:
+## Prompt 13 · Frontend de FOOD-05 (errores de validación y de la API en el formulario)
+**Herramienta:** Claude Code (VS Code) + MCP de Trello  
+**Rama:** `feature/frontend-pedidos`
+
+**Prompt utilizado:**
+> Continuá únicamente con el **Paso 3: historia `FOOD-05`** (mensajes de error de validación junto a los campos y mensajes de error de la API en el formulario). [...] Mostrar los errores de `validateOrderForm` junto a cada campo con `aria-invalid` y `aria-describedby`, limpiar el error al corregir/reintentar, y mostrar en un `role="alert"` el `message` cuando `onSubmit` falla (conservando los datos cargados).
+
+**Decisiones aplicadas:**
+- Cada error se muestra debajo de su campo y se anuncia como descripción accesible del input.
+- Al quitar un ítem se descartan los errores de ítems para que no queden en la fila equivocada.
+- Resultado: 46 tests en verde y 11 `it.todo`.
+
+Prompts 14 Para el Historial:
+## Prompt 14 · Frontend de FOOD-03 (avanzar el estado de un pedido)
+**Herramienta:** Claude Code (VS Code) + MCP de Trello  
+**Rama:** `feature/frontend-pedidos`
+
+**Prompt utilizado:**
+> Continuá únicamente con el **Paso 4: historia `FOOD-03`** (avanzar el estado de un pedido secuencialmente: `recibido` → `en preparación` → `listo` → `entregado`). [...] `updateOrderStatus(id, estado)` en `services/api.js`, `src/utils/orderStatus.js` con `ORDER_STATUSES` y `getNextStatus(estado)`, botón "Avanzar a {siguiente}" en `OrderCard.jsx` y `advanceOrder`, `advancingId` y `actionError` en `useOrders.js`.
+
+**Decisiones aplicadas:**
+- La interfaz solo ofrece el estado siguiente (no permite saltear ni retroceder); un pedido `entregado` no tiene botón.
+- El botón queda deshabilitado mientras responde la API; si falla, el `message` se muestra arriba de la lista sin ocultar los pedidos.
+- Se agregó la constante `DELIVERED_STATUS` en `orderStatus.js` para no repetir el texto del estado final.
+- Resultado: 51 tests en verde y 6 `it.todo`.
+
+Prompts 15 Para el Historial:
+## Prompt 15 · Frontend de FOOD-04 (listado completo y selector de vistas)
+**Herramienta:** Claude Code (VS Code) + MCP de Trello  
+**Rama:** `feature/frontend-pedidos`
+
+**Prompt utilizado:**
+> Continuá con el **Paso 5 (última historia): `FOOD-04`** (ver el historial completo de pedidos con selector Pendientes/Todos, 4 estados en ambas vistas y etiquetas diferenciadas por estado). [...] Deberían quedar 57/57 pasando y 0 `it.todo`.
+
+**Decisiones aplicadas:**
+- El test de etiqueta de estado de `OrderList` ya pasaba desde `FOOD-02`, como se había anticipado en el plan.
+- Selector accesible (`role="group"`, `aria-label="Vista"`, `aria-pressed`), título y mensaje de vacío por vista, y estados diferenciados con texto + color.
+- `App.test.jsx` falló porque su mock no define `getOrders`: siguiendo la regla de no modificar tests, se corrigió el código (la función se elige dentro del efecto) y decidí dejar `App.test.jsx` como estaba.
+- Resultado: 57/57 tests en verde, 0 `it.todo` y `npm run build` compilando.
+
+Prompts 16 Para el Historial:
+## Prompt 16 · Auditoría del frontend con el subagente `revisor`
+**Herramienta:** Claude Code (VS Code) + subagente `revisor`  
+**Rama:** `feature/frontend-pedidos`
+
+**Prompt utilizado:**
+> Ahora usá el subagente `revisor` para revisar todo `frontend/src` contra las reglas del `CLAUDE.md` raíz y de `frontend/CLAUDE.md` (y el contrato de `docs/api.md`). [...] Listá cada problema con archivo, línea y sugerencia. No apliques cambios, no ejecutes comandos de Git ni modifiques Trello.
+
+**Resultado de la revisión:**
+- Sin problemas en los 6 puntos pedidos: llamadas a la API fuera de `api.js`, URLs o secretos, estados de pantalla, tests por clases CSS, nombres accesibles y contrato.
+- 9 problemas a corregir: 3 condiciones de carrera en `useOrders.js` (avanzar o crear mientras se cambia de vista, y un único `advancingId`), `FieldError` como segundo componente en `OrderForm.jsx`, robustez de `api.js` (body no objeto y `VITE_API_URL` sin validar), fecha inválida en `format.js`, contraste insuficiente en dos textos grises y `min="0"` en el precio.
+- Dejé afuera las observaciones opcionales y las sugerencias que contradecían decisiones previas (crear `api.test.js` y completar el mock de `App.test.jsx`).
+
+Prompts 17 Para el Historial:
+## Prompt 17 · Corrección de los puntos 1 al 9 del revisor
+**Herramienta:** Claude Code (VS Code)  
+**Rama:** `feature/frontend-pedidos`
+
+**Prompt utilizado:**
+> Corregí únicamente los puntos **1 al 9** del informe del revisor (dejemos afuera todas las observaciones opcionales y las sugerencias descartadas). [...] Para los puntos 1, 2 y 3, primero escribí los tests que reproduzcan cada uno de esos tres casos, ejecutá `npm test` y mostrame que fallan. Después implementá las correcciones. [...] Al terminar, corré `npm test` y `npm run build` y mostrame el resultado completo (sin modificar ningún test existente para hacerlo pasar).
+
+**Decisiones aplicadas:**
+- 6 tests nuevos de concurrencia en `OrdersPage.test.jsx`, todos en rojo antes de corregir.
+- `useOrders` lee la vista vigente con un `useRef`, descarta errores de acciones iniciadas en otra vista, vuelve a pedir la lista si se crea un pedido mientras carga, evita duplicados por `_id` y usa un `Set` de `advancingIds`.
+- `FieldError.jsx` extraído; `api.js` valida que el body sea un objeto y normaliza/valida `VITE_API_URL`; `format.js` devuelve "Fecha no disponible"; contraste AA con `#4b5563`; precio con `min="0.01"`.
+- Resultado: 63/63 tests en verde y `npm run build` compilando, sin modificar tests existentes.

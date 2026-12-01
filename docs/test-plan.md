@@ -4,7 +4,14 @@ Casos de prueba derivados de los criterios de aceptación de las historias `FOOD
 
 **Tipos:** U = unitario · I = integración backend · C = componente frontend · M = manual / E2E
 
-**Estado actual:** los casos U están implementados y en verde. Los 8 casos I de `FOOD-01`, los 4 casos I de `FOOD-02`, los 8 casos I de `FOOD-03`, los 3 casos I de `FOOD-04` y los 4 casos I de `FOOD-05` están implementados y en verde sobre la base de datos en memoria; el backend no tiene `it.todo` pendientes. Los casos C (incluidos los de `FOOD-02`, `FOOD-03`, `FOOD-04` y `FOOD-05`) siguen escritos como `it.todo(...)` y se completan al implementar la interfaz.
+**Estado actual (cierre de la Clase 6):** todos los casos automatizados están implementados y en verde, sin `it.todo` pendientes en ninguna de las dos apps.
+
+| App | Tipos | Resultado de `npm test` |
+|---|---|---|
+| `backend/` | U + I (base de datos en memoria) | 120/120 en verde |
+| `frontend/` | U (`validateOrderForm`, 34 tests) + C (29 tests: los 22 casos C del plan, 6 casos de concurrencia agregados tras la revisión y el test de `App`) | 63/63 en verde |
+
+Los tests de componentes simulan `src/services/api.js` con `vi.mock` y buscan elementos por rol, etiqueta y texto accesible. Quedan pendientes únicamente los recorridos M (manual / end-to-end) contra el backend real y MongoDB, planificados para la Clase 7.
 
 ## Decisiones de diseño fijadas por los tests
 
@@ -30,9 +37,10 @@ Casos de prueba derivados de los criterios de aceptación de las historias `FOOD
 | `backend/src/utils/orderStatus.test.js` | U | `ORDER_STATUSES`, `getNextStatus`, `validateTransition` |
 | `backend/src/routes/orders.routes.test.js` | I (`FOOD-01` a `FOOD-05` implementados) | endpoints de pedidos y formato de errores |
 | `frontend/src/utils/orderFormValidation.test.js` | U | `validateOrderForm` |
-| `frontend/src/components/OrderForm.test.jsx` | C (`todo`) | formulario de pedido |
-| `frontend/src/components/OrderList.test.jsx` | C (`todo`) | detalle, estado y botón avanzar |
-| `frontend/src/pages/OrdersPage.test.jsx` | C (`todo`) | cargando / vacío / error, alternar vistas, persistencia |
+| `frontend/src/components/OrderForm.test.jsx` | C | formulario de pedido: envío, varios ítems, validación y error de la API |
+| `frontend/src/components/OrderList.test.jsx` | C | detalle, estado diferenciado y botón avanzar |
+| `frontend/src/pages/OrdersPage.test.jsx` | C | cargando / vacío / error en ambas vistas, alternar vistas, creación, avance de estado, persistencia y concurrencia |
+| `frontend/src/App.test.jsx` | C | título de la aplicación (con `services/api.js` simulado) |
 
 ## Casos transversales a los validadores
 
@@ -163,6 +171,26 @@ Casos de prueba derivados de los criterios de aceptación de las historias `FOOD
 | CA3 | Varios errores | cliente `"   "` + ítem con todo inválido | reporta los 4 errores | U |
 | CA3 | El formulario bloquea el envío | enviar con cliente vacío o ítem inválido | se muestra el error junto al formulario y **no** se llama `api.createOrder` | C |
 | CA4 | Error de API en el formulario | `createOrder` rechaza `{code, message}` | se muestra `message` | C |
+
+## Casos agregados tras la revisión del frontend · concurrencia
+
+Surgieron de la auditoría con el subagente `revisor` (puntos 1 a 3). Cubren respuestas de la API que llegan después de cambiar de vista o en paralelo. Están en `frontend/src/pages/OrdersPage.test.jsx`.
+
+| criterio | caso | entrada | resultado esperado | tipo |
+|---|---|---|---|---|
+| FOOD-03 CA5 / FOOD-04 CA3 | Avanzar a entregado y cambiar a "Todos" | clic en "Avanzar a entregado" en Pendientes y cambio a "Todos" antes de la respuesta | el pedido sigue visible en "Todos" como `entregado` y sin botón | C |
+| FOOD-03 CA5 / FOOD-04 CA3 | Error tardío de un avance | cambio de vista antes de que `updateOrderStatus` rechace | el error no aparece en la vista nueva | C |
+| FOOD-01 CA5 | Crear mientras la lista carga | `createOrder` resuelve antes que la carga inicial, que llega sin el pedido nuevo | se vuelve a pedir la lista y el pedido nuevo se ve | C |
+| FOOD-01 CA5 / FOOD-04 CA3 | Crear y cambiar a "Todos" | cambio a "Todos" antes de que `createOrder` resuelva | el pedido nuevo queda primero (orden descendente) | C |
+| FOOD-01 CA5 | Sin duplicados | la lista de "Todos" ya trae el pedido recién creado | el pedido aparece una sola vez | C |
+| FOOD-03 CA5 | Avances en paralelo | avanzar dos pedidos antes de que responda el primero | cada botón queda deshabilitado hasta su propia respuesta | C |
+
+## Pendiente para la Clase 7 · recorridos manuales / end-to-end
+
+Los casos M se verifican contra el backend real y MongoDB:
+
+- `FOOD-01` CA5 y `FOOD-03` CA5: el pedido creado y su nuevo estado persisten al recargar la página.
+- `FOOD-04` CA2: cada estado se distingue a simple vista (texto + color).
 
 ## Base de datos para los tests de integración
 
