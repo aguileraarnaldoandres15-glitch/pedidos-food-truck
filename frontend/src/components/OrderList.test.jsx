@@ -1,10 +1,41 @@
-import { describe, it } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import OrderList from './OrderList.jsx';
+import { formatDateTime } from '../utils/format.js';
 
-// Tests de componente pendientes: se implementan junto con OrderList.jsx.
+// OrderList solo recibe props y emite eventos: no importa src/services/api.js.
+
+const buildOrder = (overrides = {}) => ({
+  _id: '6745f1a2b3c4d5e6f7a8b9c0',
+  cliente: 'Ana',
+  items: [{ nombre: 'Pancho', cantidad: 2, precioUnitario: 1500 }],
+  total: 3000,
+  estado: 'recibido',
+  fecha: '2026-01-01T10:00:00.000Z',
+  ...overrides,
+});
 
 describe('OrderList', () => {
   describe('FOOD-02 CA3: detalle de cada pedido', () => {
-    it.todo('muestra cliente, ítems con nombre y cantidad (ej. "2 × Pancho"), total, estado y fecha/hora');
+    it('muestra cliente, ítems con nombre y cantidad (ej. "2 × Pancho"), total, estado y fecha/hora', () => {
+      const order = buildOrder({
+        items: [
+          { nombre: 'Pancho', cantidad: 2, precioUnitario: 1500 },
+          { nombre: 'Gaseosa', cantidad: 1, precioUnitario: 800 },
+        ],
+        total: 3800,
+      });
+
+      render(<OrderList orders={[order]} onAdvance={vi.fn()} />);
+
+      const card = screen.getByRole('article', { name: 'Pedido de Ana' });
+      expect(within(card).getByRole('heading', { name: 'Ana' })).toBeInTheDocument();
+      expect(within(card).getByText('2 × Pancho')).toBeInTheDocument();
+      expect(within(card).getByText('1 × Gaseosa')).toBeInTheDocument();
+      expect(within(card).getByText(/3\.800,00/)).toBeInTheDocument();
+      expect(within(card).getByText('recibido')).toBeInTheDocument();
+      expect(within(card).getByText(formatDateTime(order.fecha))).toBeInTheDocument();
+    });
   });
 
   describe('FOOD-04 CA2: estado diferenciado', () => {

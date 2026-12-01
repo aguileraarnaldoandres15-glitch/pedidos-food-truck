@@ -1,0 +1,37 @@
+import OrderList from '../components/OrderList.jsx';
+import useOrders from '../hooks/useOrders.js';
+import './OrdersPage.css';
+
+export default function OrdersPage() {
+  const { orders, status, error } = useOrders();
+
+  let content;
+  if (status === 'loading') {
+    content = (
+      <p className="message" role="status">
+        Cargando pedidos…
+      </p>
+    );
+  } else if (status === 'error') {
+    content = (
+      <p className="message message--error" role="alert">
+        {error}
+      </p>
+    );
+  } else if (orders.length === 0) {
+    content = <p className="message">No hay pedidos pendientes.</p>;
+  } else {
+    content = <OrderList orders={orders} />;
+  }
+
+  return (
+    <div className="orders-page">
+      <section className="orders-page__list" aria-labelledby="orders-title">
+        <h2 id="orders-title" className="orders-page__title">
+          Pedidos pendientes
+        </h2>
+        {content}
+      </section>
+    </div>
+  );
+}
