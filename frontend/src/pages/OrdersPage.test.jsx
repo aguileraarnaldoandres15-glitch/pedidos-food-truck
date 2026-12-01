@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import OrdersPage from './OrdersPage.jsx';
 import * as api from '../services/api.js';
@@ -23,6 +23,17 @@ const buildOrder = (overrides = {}) => ({
   fecha: '2026-01-01T10:00:00.000Z',
   ...overrides,
 });
+
+// Promesa controlable desde el test para observar el estado intermedio (por ejemplo, botón deshabilitado).
+function createDeferred() {
+  let resolve;
+  let reject;
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -115,9 +126,76 @@ describe('OrdersPage', () => {
   });
 
   describe('FOOD-03 CA5: actualización inmediata del estado', () => {
-    it.todo('cuando api.updateOrderStatus resuelve, muestra el nuevo estado sin recargar');
-    it.todo('al avanzar un pedido a entregado, deja de mostrarse en la vista de pendientes');
-    it.todo('cuando api.updateOrderStatus rechaza, muestra el message del error');
+    it('cuando api.updateOrderStatus resuelve, muestra el nuevo estado sin recargar', async () => {
+      const user = userEvent.setup();
+      const order = buildOrder({ estado: 'recibido' });
+      const pendingUpdate = createDeferred();
+      api.getPendingOrders.mockResolvedValue([order]);
+      api.updateOrderStatus.mockReturnValue(pendingUpdate.promise);
+
+      render(<OrdersPage />);
+      const card = await screen.findByRole('article', { name: 'Pedido de Ana' });
+
+      await user.click(within(card).getByRole('button', { name: 'Avanzar a en preparación' }));
+
+      expect(api.updateOrderStatus).toHaveBeenCalledWith(order._id, 'en preparación');
+      // Mientras la API responde, el botón queda deshabilitado para evitar dobles avances.
+      expect(within(card).getByRole('button', { name: 'Avanzar a en preparación' })).toBeDisabled();
+
+      await act(async () => {
+        pendingUpdate.resolve({ ...order, estado: 'en preparación' });
+      });
+
+      expect(within(card).getByText('en preparación')).toBeInTheDocument();
+      expect(within(card).queryByText('recibido')).not.toBeInTheDocument();
+      expect(within(card).getByRole('button', { name: 'Avanzar a listo' })).toBeEnabled();
+      expect(api.getPendingOrders).toHaveBeenCalledTimes(1);
+    });
+
+    it('al avanzar un pedido a entregado, deja de mostrarse en la vista de pendientes', async () => {
+      const user = userEvent.setup();
+      const readyOrder = buildOrder({ _id: '6745f1a2b3c4d5e6f7a8b9c0', cliente: 'Ana', estado: 'listo' });
+      const otherOrder = buildOrder({ _id: '6745f1a2b3c4d5e6f7a8b9c1', cliente: 'Beto', estado: 'recibido' });
+      api.getPendingOrders.mockResolvedValue([readyOrder, otherOrder]);
+      api.updateOrderStatus.mockResolvedValue({ ...readyOrder, estado: 'entregado' });
+
+      render(<OrdersPage />);
+      const card = await screen.findByRole('article', { name: 'Pedido de Ana' });
+
+      await user.click(within(card).getByRole('button', { name: 'Avanzar a entregado' }));
+
+      expect(api.updateOrderStatus).toHaveBeenCalledWith(readyOrder._id, 'entregado');
+      await waitFor(() => {
+        expect(screen.queryByRole('article', { name: 'Pedido de Ana' })).not.toBeInTheDocument();
+      });
+      expect(screen.getByRole('article', { name: 'Pedido de Beto' })).toBeInTheDocument();
+      expect(api.getPendingOrders).toHaveBeenCalledTimes(1);
+    });
+
+    it('cuando api.updateOrderStatus rechaza, muestra el message del error', async () => {
+      const user = userEvent.setup();
+      const order = buildOrder({ estado: 'recibido' });
+      api.getPendingOrders.mockResolvedValue([order]);
+      api.updateOrderStatus.mockRejectedValue(
+        buildApiError(
+          'El estado del pedido cambió mientras se actualizaba. Intentá de nuevo',
+          'INVALID_TRANSITION',
+        ),
+      );
+
+      render(<OrdersPage />);
+      const card = await screen.findByRole('article', { name: 'Pedido de Ana' });
+
+      await user.click(within(card).getByRole('button', { name: 'Avanzar a en preparación' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'El estado del pedido cambió mientras se actualizaba. Intentá de nuevo',
+      );
+      // El pedido sigue visible, sin cambios, y se puede reintentar.
+      expect(screen.getByRole('article', { name: 'Pedido de Ana' })).toBeInTheDocument();
+      expect(within(card).getByText('recibido')).toBeInTheDocument();
+      expect(within(card).getByRole('button', { name: 'Avanzar a en preparación' })).toBeEnabled();
+    });
   });
 
   describe('FOOD-04 CA3: alternar entre pendientes y listado completo', () => {

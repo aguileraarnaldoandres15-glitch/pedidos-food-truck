@@ -51,3 +51,8 @@ export function getPendingOrders() {
 export function createOrder({ cliente, items }) {
   return request('/pedidos', { method: 'POST', body: { cliente, items } });
 }
+
+// Avanza el pedido al estado indicado; el backend valida que sea el inmediatamente siguiente.
+export function updateOrderStatus(id, estado) {
+  return request(`/pedidos/${encodeURIComponent(id)}/estado`, { method: 'PATCH', body: { estado } });
+}

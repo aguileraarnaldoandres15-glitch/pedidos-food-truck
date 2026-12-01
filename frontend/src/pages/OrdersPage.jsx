@@ -4,7 +4,7 @@ import useOrders from '../hooks/useOrders.js';
 import './OrdersPage.css';
 
 export default function OrdersPage() {
-  const { orders, status, error, addOrder } = useOrders();
+  const { orders, status, error, actionError, advancingId, addOrder, advanceOrder } = useOrders();
 
   let content;
   if (status === 'loading') {
@@ -22,7 +22,7 @@ export default function OrdersPage() {
   } else if (orders.length === 0) {
     content = <p className="message">No hay pedidos pendientes.</p>;
   } else {
-    content = <OrderList orders={orders} />;
+    content = <OrderList orders={orders} onAdvance={advanceOrder} advancingId={advancingId} />;
   }
 
   return (
@@ -35,6 +35,11 @@ export default function OrdersPage() {
         <h2 id="orders-title" className="orders-page__title">
           Pedidos pendientes
         </h2>
+        {actionError && (
+          <p className="message message--error orders-page__action-error" role="alert">
+            {actionError}
+          </p>
+        )}
         {content}
       </section>
     </div>

@@ -29,6 +29,10 @@
   border-radius: var(--radius);
 }
 
+.orders-page__action-error {
+  margin-bottom: 0.75rem;
+}
+
 .message--error {
   color: var(--color-error);
   background-color: var(--color-error-bg);

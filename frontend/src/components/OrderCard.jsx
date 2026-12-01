@@ -1,7 +1,9 @@
 import { formatCurrency, formatDateTime } from '../utils/format.js';
+import { getNextStatus } from '../utils/orderStatus.js';
 
-export default function OrderCard({ order }) {
-  const { cliente, items, total, estado, fecha } = order;
+export default function OrderCard({ order, onAdvance, isAdvancing = false }) {
+  const { _id: id, cliente, items, total, estado, fecha } = order;
+  const nextStatus = getNextStatus(estado);
 
   return (
     <article className="order-card" aria-label={`Pedido de ${cliente}`}>
@@ -24,6 +26,20 @@ export default function OrderCard({ order }) {
           Total: <strong>{formatCurrency(total)}</strong>
         </p>
       </footer>
+
+      {/* Un pedido entregado es final: no tiene siguiente estado ni botón. */}
+      {nextStatus && (
+        <div className="order-card__actions">
+          <button
+            type="button"
+            className="button button--primary"
+            disabled={isAdvancing}
+            onClick={() => onAdvance(id, nextStatus)}
+          >
+            {`Avanzar a ${nextStatus}`}
+          </button>
+        </div>
+      )}
     </article>
   );
 }

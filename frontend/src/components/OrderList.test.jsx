@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import OrderList from './OrderList.jsx';
 import { formatDateTime } from '../utils/format.js';
 
@@ -43,7 +44,33 @@ describe('OrderList', () => {
   });
 
   describe('FOOD-03 CA5: avanzar estado', () => {
-    it.todo('al hacer clic en "Avanzar a en preparación" notifica el pedido y el siguiente estado');
-    it.todo('no muestra el botón de avanzar en un pedido entregado');
+    it('al hacer clic en "Avanzar a en preparación" notifica el pedido y el siguiente estado', async () => {
+      const user = userEvent.setup();
+      const onAdvance = vi.fn();
+      const order = buildOrder({ estado: 'recibido' });
+
+      render(<OrderList orders={[order]} onAdvance={onAdvance} />);
+
+      await user.click(screen.getByRole('button', { name: 'Avanzar a en preparación' }));
+
+      expect(onAdvance).toHaveBeenCalledTimes(1);
+      expect(onAdvance).toHaveBeenCalledWith(order._id, 'en preparación');
+    });
+
+    it('no muestra el botón de avanzar en un pedido entregado', () => {
+      const orders = [
+        buildOrder({ _id: '6745f1a2b3c4d5e6f7a8b9c0', cliente: 'Ana', estado: 'entregado' }),
+        buildOrder({ _id: '6745f1a2b3c4d5e6f7a8b9c1', cliente: 'Beto', estado: 'listo' }),
+      ];
+
+      render(<OrderList orders={orders} onAdvance={vi.fn()} />);
+
+      const deliveredCard = screen.getByRole('article', { name: 'Pedido de Ana' });
+      expect(within(deliveredCard).getByText('entregado')).toBeInTheDocument();
+      expect(within(deliveredCard).queryByRole('button', { name: /^Avanzar a/ })).not.toBeInTheDocument();
+
+      const readyCard = screen.getByRole('article', { name: 'Pedido de Beto' });
+      expect(within(readyCard).getByRole('button', { name: 'Avanzar a entregado' })).toBeInTheDocument();
+    });
   });
 });
