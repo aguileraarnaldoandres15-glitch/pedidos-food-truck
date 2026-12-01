@@ -42,7 +42,8 @@
   font: inherit;
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--color-muted);
+  /* Gris más oscuro que --color-muted para contraste AA (≥ 4.5:1) sobre --color-neutral-bg. */
+  color: #4b5563;
   background: none;
   border: 0;
   border-radius: calc(var(--radius) - 0.1875rem);

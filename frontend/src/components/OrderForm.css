@@ -99,7 +99,8 @@
 .item-row__title {
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--color-muted);
+  /* Gris más oscuro que --color-muted para contraste AA (≥ 4.5:1) sobre --color-neutral-bg. */
+  color: #4b5563;
 }
 
 .item-row__name {

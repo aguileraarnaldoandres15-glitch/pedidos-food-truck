@@ -44,6 +44,15 @@ function createDeferred() {
   return { promise, resolve, reject };
 }
 
+// Completa el formulario con un ítem válido y lo envía.
+async function fillAndSubmitOrder(user, cliente) {
+  await user.type(screen.getByLabelText('Cliente'), cliente);
+  await user.type(screen.getByLabelText('Nombre del ítem 1'), 'Pancho');
+  await user.type(screen.getByLabelText('Cantidad del ítem 1'), '1');
+  await user.type(screen.getByLabelText('Precio unitario del ítem 1'), '1500');
+  await user.click(screen.getByRole('button', { name: 'Crear pedido' }));
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
 });
@@ -296,6 +305,165 @@ describe('OrdersPage', () => {
       );
       expect(screen.queryByRole('article')).not.toBeInTheDocument();
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Revisión: respuestas que llegan después de cambiar de vista o en paralelo', () => {
+    const anaOrder = buildOrder({ _id: '6745f1a2b3c4d5e6f7a8b9c0', cliente: 'Ana', estado: 'recibido' });
+    const betoOrder = buildOrder({
+      _id: '6745f1a2b3c4d5e6f7a8b9c1',
+      cliente: 'Beto',
+      estado: 'recibido',
+      fecha: '2026-01-01T10:20:00.000Z',
+    });
+
+    // Punto 1
+    it('si se cambia a "Todos" mientras un pedido avanza a entregado, el pedido sigue visible en "Todos"', async () => {
+      const user = userEvent.setup();
+      const readyOrder = { ...anaOrder, estado: 'listo' };
+      const pendingUpdate = createDeferred();
+      api.getPendingOrders.mockResolvedValue([readyOrder]);
+      api.getOrders.mockResolvedValue([readyOrder]);
+      api.updateOrderStatus.mockReturnValue(pendingUpdate.promise);
+
+      render(<OrdersPage />);
+      const pendingCard = await screen.findByRole('article', { name: 'Pedido de Ana' });
+      await user.click(within(pendingCard).getByRole('button', { name: 'Avanzar a entregado' }));
+      await user.click(screen.getByRole('button', { name: 'Todos' }));
+      await screen.findByRole('article', { name: 'Pedido de Ana' });
+
+      await act(async () => {
+        pendingUpdate.resolve({ ...readyOrder, estado: 'entregado' });
+      });
+
+      const card = screen.getByRole('article', { name: 'Pedido de Ana' });
+      expect(within(card).getByText('entregado')).toBeInTheDocument();
+      expect(within(card).queryByRole('button', { name: /^Avanzar a/ })).not.toBeInTheDocument();
+    });
+
+    // Punto 1
+    it('si se cambia de vista mientras un avance está en curso, su error no aparece en la vista nueva', async () => {
+      const user = userEvent.setup();
+      const pendingUpdate = createDeferred();
+      api.getPendingOrders.mockResolvedValue([anaOrder]);
+      api.getOrders.mockResolvedValue([anaOrder]);
+      api.updateOrderStatus.mockReturnValue(pendingUpdate.promise);
+
+      render(<OrdersPage />);
+      const pendingCard = await screen.findByRole('article', { name: 'Pedido de Ana' });
+      await user.click(within(pendingCard).getByRole('button', { name: 'Avanzar a en preparación' }));
+      await user.click(screen.getByRole('button', { name: 'Todos' }));
+      await screen.findByRole('article', { name: 'Pedido de Ana' });
+
+      await act(async () => {
+        pendingUpdate.reject(
+          buildApiError('El estado del pedido cambió mientras se actualizaba. Intentá de nuevo', 'INVALID_TRANSITION'),
+        );
+      });
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByRole('article', { name: 'Pedido de Ana' })).toBeInTheDocument();
+    });
+
+    // Punto 2 (a)
+    it('si un pedido se crea mientras la lista todavía carga, vuelve a pedir la lista y lo muestra', async () => {
+      const user = userEvent.setup();
+      const initialLoad = createDeferred();
+      api.getPendingOrders.mockReturnValueOnce(initialLoad.promise).mockResolvedValueOnce([anaOrder, betoOrder]);
+      api.createOrder.mockResolvedValue(betoOrder);
+
+      render(<OrdersPage />);
+      expect(screen.getByRole('status')).toHaveTextContent('Cargando pedidos…');
+
+      await fillAndSubmitOrder(user, 'Beto');
+      expect(api.createOrder).toHaveBeenCalledTimes(1);
+
+      // La carga inicial llega tarde y sin el pedido nuevo (se leyó antes del alta).
+      await act(async () => {
+        initialLoad.resolve([anaOrder]);
+      });
+
+      expect(await screen.findByRole('article', { name: 'Pedido de Beto' })).toBeInTheDocument();
+      expect(screen.getByRole('article', { name: 'Pedido de Ana' })).toBeInTheDocument();
+      expect(api.getPendingOrders).toHaveBeenCalledTimes(2);
+    });
+
+    // Punto 2 (b)
+    it('si se cambia a "Todos" mientras se crea un pedido, el pedido nuevo aparece primero', async () => {
+      const user = userEvent.setup();
+      const pendingCreate = createDeferred();
+      api.getPendingOrders.mockResolvedValue([anaOrder]);
+      api.getOrders.mockResolvedValue([deliveredOrder, anaOrder]);
+      api.createOrder.mockReturnValue(pendingCreate.promise);
+
+      render(<OrdersPage />);
+      await screen.findByRole('article', { name: 'Pedido de Ana' });
+      await fillAndSubmitOrder(user, 'Beto');
+      await user.click(screen.getByRole('button', { name: 'Todos' }));
+      await screen.findByRole('article', { name: 'Pedido de Dani' });
+
+      await act(async () => {
+        pendingCreate.resolve(betoOrder);
+      });
+
+      const clientHeadings = screen.getAllByRole('heading', { level: 3 });
+      expect(clientHeadings.map((heading) => heading.textContent)).toEqual(['Beto', 'Dani', 'Ana']);
+    });
+
+    // Punto 2 (c)
+    it('si la lista ya trae el pedido recién creado, no lo duplica', async () => {
+      const user = userEvent.setup();
+      const pendingCreate = createDeferred();
+      api.getPendingOrders.mockResolvedValue([anaOrder]);
+      api.getOrders.mockResolvedValue([betoOrder, anaOrder]);
+      api.createOrder.mockReturnValue(pendingCreate.promise);
+
+      render(<OrdersPage />);
+      await screen.findByRole('article', { name: 'Pedido de Ana' });
+      await fillAndSubmitOrder(user, 'Beto');
+      await user.click(screen.getByRole('button', { name: 'Todos' }));
+      await screen.findByRole('article', { name: 'Pedido de Beto' });
+
+      await act(async () => {
+        pendingCreate.resolve(betoOrder);
+      });
+
+      expect(screen.getAllByRole('article', { name: 'Pedido de Beto' })).toHaveLength(1);
+      const clientHeadings = screen.getAllByRole('heading', { level: 3 });
+      expect(clientHeadings.map((heading) => heading.textContent)).toEqual(['Beto', 'Ana']);
+    });
+
+    // Punto 3
+    it('mientras dos pedidos avanzan a la vez, cada botón queda deshabilitado hasta su propia respuesta', async () => {
+      const user = userEvent.setup();
+      const anaUpdate = createDeferred();
+      const betoUpdate = createDeferred();
+      api.getPendingOrders.mockResolvedValue([anaOrder, betoOrder]);
+      api.updateOrderStatus.mockReturnValueOnce(anaUpdate.promise).mockReturnValueOnce(betoUpdate.promise);
+
+      render(<OrdersPage />);
+      const anaCard = await screen.findByRole('article', { name: 'Pedido de Ana' });
+      const betoCard = screen.getByRole('article', { name: 'Pedido de Beto' });
+
+      await user.click(within(anaCard).getByRole('button', { name: 'Avanzar a en preparación' }));
+      await user.click(within(betoCard).getByRole('button', { name: 'Avanzar a en preparación' }));
+
+      expect(within(anaCard).getByRole('button', { name: 'Avanzar a en preparación' })).toBeDisabled();
+      expect(within(betoCard).getByRole('button', { name: 'Avanzar a en preparación' })).toBeDisabled();
+
+      await act(async () => {
+        betoUpdate.resolve({ ...betoOrder, estado: 'en preparación' });
+      });
+
+      // El avance de Ana sigue en curso.
+      expect(within(anaCard).getByRole('button', { name: 'Avanzar a en preparación' })).toBeDisabled();
+      expect(within(betoCard).getByRole('button', { name: 'Avanzar a listo' })).toBeEnabled();
+
+      await act(async () => {
+        anaUpdate.resolve({ ...anaOrder, estado: 'en preparación' });
+      });
+
+      expect(within(anaCard).getByRole('button', { name: 'Avanzar a listo' })).toBeEnabled();
     });
   });
 });

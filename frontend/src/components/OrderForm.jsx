@@ -1,18 +1,9 @@
 import { useRef, useState } from 'react';
 import { validateOrderForm } from '../utils/orderFormValidation.js';
+import FieldError from './FieldError.jsx';
 import './OrderForm.css';
 
 const SUBMIT_ERROR_MESSAGE = 'No se pudo crear el pedido. Intentá de nuevo.';
-
-// Mensaje de error de un campo, vinculado al input con aria-describedby.
-function FieldError({ id, message }) {
-  if (!message) return null;
-  return (
-    <p id={id} className="field__error">
-      {message}
-    </p>
-  );
-}
 
 // Props de accesibilidad de un input según tenga o no error.
 function errorProps(errorId, message) {
@@ -170,7 +161,7 @@ export default function OrderForm({ onSubmit }) {
                   id={inputId('precioUnitario')}
                   type="number"
                   inputMode="decimal"
-                  min="0"
+                  min="0.01"
                   step="0.01"
                   value={item.precioUnitario}
                   onChange={(event) => updateItem(item.id, index, 'precioUnitario', event.target.value)}

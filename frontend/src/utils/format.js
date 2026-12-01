@@ -8,7 +8,12 @@ export function formatCurrency(value) {
   return currencyFormatter.format(value);
 }
 
+const INVALID_DATE_TEXT = 'Fecha no disponible';
+
 // Recibe la fecha ISO 8601 de la API y la muestra en la hora local del navegador.
+// Una fecha ausente o inválida no rompe la pantalla: se muestra un texto alternativo.
 export function formatDateTime(isoDate) {
-  return dateTimeFormatter.format(new Date(isoDate));
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return INVALID_DATE_TEXT;
+  return dateTimeFormatter.format(date);
 }

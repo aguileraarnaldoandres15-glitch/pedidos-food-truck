@@ -9,7 +9,7 @@ const VIEWS = [
 ];
 
 export default function OrdersPage() {
-  const { view, setView, orders, status, error, actionError, advancingId, addOrder, advanceOrder } =
+  const { view, setView, orders, status, error, actionError, advancingIds, addOrder, advanceOrder } =
     useOrders();
   const currentView = VIEWS.find(({ id }) => id === view);
 
@@ -29,7 +29,7 @@ export default function OrdersPage() {
   } else if (orders.length === 0) {
     content = <p className="message">{currentView.emptyMessage}</p>;
   } else {
-    content = <OrderList orders={orders} onAdvance={advanceOrder} advancingId={advancingId} />;
+    content = <OrderList orders={orders} onAdvance={advanceOrder} advancingIds={advancingIds} />;
   }
 
   return (

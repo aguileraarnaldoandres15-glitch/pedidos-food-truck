@@ -1,8 +1,10 @@
 // Todas las llamadas HTTP a la API pasan por este módulo (contrato en docs/api.md).
 // Éxito: { data } → se devuelve `data`. Error: { error: { code, message } } → se lanza un Error con ese `message`.
 
-const API_URL = import.meta.env.VITE_API_URL;
+// Se quitan las barras finales para no generar rutas como `/api//pedidos`.
+const API_URL = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '');
 
+const CONFIG_ERROR_MESSAGE = 'Falta configurar la URL de la API (variable de entorno VITE_API_URL).';
 const NETWORK_ERROR_MESSAGE = 'No se pudo conectar con el servidor. Revisá tu conexión e intentá de nuevo.';
 const UNEXPECTED_ERROR_MESSAGE = 'Ocurrió un error inesperado. Intentá de nuevo más tarde.';
 
@@ -14,6 +16,10 @@ function createApiError(message, { code, status } = {}) {
 }
 
 async function request(path, { method = 'GET', body } = {}) {
+  if (!API_URL) {
+    throw createApiError(CONFIG_ERROR_MESSAGE);
+  }
+
   const options = { method };
 
   if (body !== undefined) {
@@ -35,7 +41,8 @@ async function request(path, { method = 'GET', body } = {}) {
     // Respuesta sin JSON válido: se trata como error inesperado más abajo.
   }
 
-  if (!response.ok || payload === null || !('data' in payload)) {
+  // Además de los errores HTTP, cualquier body que no sea un objeto con `data` se trata como error.
+  if (!response.ok || payload === null || typeof payload !== 'object' || !('data' in payload)) {
     const message = payload?.error?.message || UNEXPECTED_ERROR_MESSAGE;
     throw createApiError(message, { code: payload?.error?.code, status: response.status });
   }
