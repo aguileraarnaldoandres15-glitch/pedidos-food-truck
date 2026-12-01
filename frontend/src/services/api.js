@@ -47,6 +47,11 @@ export function getPendingOrders() {
   return request('/pedidos/pendientes');
 }
 
+// Historial completo (todos los estados), del más reciente al más antiguo.
+export function getOrders() {
+  return request('/pedidos');
+}
+
 // Solo se envían `cliente` e `items`: el total, el estado y la fecha los define el backend.
 export function createOrder({ cliente, items }) {
   return request('/pedidos', { method: 'POST', body: { cliente, items } });

@@ -10,8 +10,42 @@
   padding: 1rem 1.125rem;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
+  border-left: 4px solid var(--status-accent, var(--color-border));
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+}
+
+/* Colores por estado: el borde de la tarjeta y la etiqueta comparten el acento. */
+.order-card--received,
+.status--received {
+  --status-accent: #2563eb;
+  --status-bg: #dbeafe;
+  --status-text: #1e40af;
+}
+
+.order-card--preparing,
+.status--preparing {
+  --status-accent: #d97706;
+  --status-bg: #fef3c7;
+  --status-text: #92400e;
+}
+
+.order-card--ready,
+.status--ready {
+  --status-accent: #16a34a;
+  --status-bg: #dcfce7;
+  --status-text: #166534;
+}
+
+.order-card--delivered,
+.status--delivered {
+  --status-accent: #9ca3af;
+  --status-bg: #e5e7eb;
+  --status-text: #374151;
+}
+
+.order-card--delivered {
+  background-color: var(--color-bg);
 }
 
 .order-card__header {
@@ -65,7 +99,7 @@
   font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
-  color: var(--color-text);
-  background-color: var(--color-neutral-bg);
+  color: var(--status-text, var(--color-text));
+  background-color: var(--status-bg, var(--color-neutral-bg));
   border-radius: 999px;
 }

@@ -3,8 +3,15 @@ import OrderList from '../components/OrderList.jsx';
 import useOrders from '../hooks/useOrders.js';
 import './OrdersPage.css';
 
+const VIEWS = [
+  { id: 'pendientes', label: 'Pendientes', title: 'Pedidos pendientes', emptyMessage: 'No hay pedidos pendientes.' },
+  { id: 'todos', label: 'Todos', title: 'Todos los pedidos', emptyMessage: 'Todavía no hay pedidos.' },
+];
+
 export default function OrdersPage() {
-  const { orders, status, error, actionError, advancingId, addOrder, advanceOrder } = useOrders();
+  const { view, setView, orders, status, error, actionError, advancingId, addOrder, advanceOrder } =
+    useOrders();
+  const currentView = VIEWS.find(({ id }) => id === view);
 
   let content;
   if (status === 'loading') {
@@ -20,7 +27,7 @@ export default function OrdersPage() {
       </p>
     );
   } else if (orders.length === 0) {
-    content = <p className="message">No hay pedidos pendientes.</p>;
+    content = <p className="message">{currentView.emptyMessage}</p>;
   } else {
     content = <OrderList orders={orders} onAdvance={advanceOrder} advancingId={advancingId} />;
   }
@@ -32,9 +39,24 @@ export default function OrdersPage() {
       </div>
 
       <section className="orders-page__list" aria-labelledby="orders-title">
-        <h2 id="orders-title" className="orders-page__title">
-          Pedidos pendientes
-        </h2>
+        <div className="orders-page__header">
+          <h2 id="orders-title" className="orders-page__title">
+            {currentView.title}
+          </h2>
+          <div className="view-toggle" role="group" aria-label="Vista">
+            {VIEWS.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                className="view-toggle__button"
+                aria-pressed={view === id}
+                onClick={() => setView(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
         {actionError && (
           <p className="message message--error orders-page__action-error" role="alert">
             {actionError}

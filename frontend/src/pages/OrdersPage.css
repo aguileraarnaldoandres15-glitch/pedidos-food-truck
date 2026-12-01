@@ -15,9 +15,53 @@
   }
 }
 
+.orders-page__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+}
+
 .orders-page__title {
-  margin: 0 0 0.75rem;
+  margin: 0;
   font-size: 1.25rem;
+}
+
+.view-toggle {
+  display: inline-flex;
+  padding: 0.1875rem;
+  background-color: var(--color-neutral-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.view-toggle__button {
+  padding: 0.3125rem 0.875rem;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  background: none;
+  border: 0;
+  border-radius: calc(var(--radius) - 0.1875rem);
+  cursor: pointer;
+}
+
+.view-toggle__button:hover {
+  color: var(--color-text);
+}
+
+.view-toggle__button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.view-toggle__button[aria-pressed='true'] {
+  color: var(--color-primary);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow);
 }
 
 .message {

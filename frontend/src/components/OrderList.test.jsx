@@ -40,7 +40,25 @@ describe('OrderList', () => {
   });
 
   describe('FOOD-04 CA2: estado diferenciado', () => {
-    it.todo('muestra una etiqueta de estado distinta para cada pedido según su estado');
+    it('muestra una etiqueta de estado distinta para cada pedido según su estado', () => {
+      const orders = [
+        buildOrder({ _id: '6745f1a2b3c4d5e6f7a8b9c0', cliente: 'Ana', estado: 'recibido' }),
+        buildOrder({ _id: '6745f1a2b3c4d5e6f7a8b9c1', cliente: 'Beto', estado: 'en preparación' }),
+        buildOrder({ _id: '6745f1a2b3c4d5e6f7a8b9c2', cliente: 'Caro', estado: 'listo' }),
+        buildOrder({ _id: '6745f1a2b3c4d5e6f7a8b9c3', cliente: 'Dani', estado: 'entregado' }),
+      ];
+
+      render(<OrderList orders={orders} onAdvance={vi.fn()} />);
+
+      orders.forEach(({ cliente, estado }) => {
+        const card = screen.getByRole('article', { name: `Pedido de ${cliente}` });
+        expect(within(card).getByText(estado)).toBeInTheDocument();
+        // Cada tarjeta muestra solo la etiqueta de su propio estado.
+        orders
+          .filter((other) => other.estado !== estado)
+          .forEach((other) => expect(within(card).queryByText(other.estado)).not.toBeInTheDocument());
+      });
+    });
   });
 
   describe('FOOD-03 CA5: avanzar estado', () => {

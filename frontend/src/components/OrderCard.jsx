@@ -1,15 +1,24 @@
 import { formatCurrency, formatDateTime } from '../utils/format.js';
 import { getNextStatus } from '../utils/orderStatus.js';
 
+// Modificador CSS por estado para diferenciarlos visualmente (el texto del estado siempre se muestra).
+const STATUS_MODIFIERS = {
+  recibido: 'received',
+  'en preparación': 'preparing',
+  listo: 'ready',
+  entregado: 'delivered',
+};
+
 export default function OrderCard({ order, onAdvance, isAdvancing = false }) {
   const { _id: id, cliente, items, total, estado, fecha } = order;
   const nextStatus = getNextStatus(estado);
+  const statusModifier = STATUS_MODIFIERS[estado] ?? 'unknown';
 
   return (
-    <article className="order-card" aria-label={`Pedido de ${cliente}`}>
+    <article className={`order-card order-card--${statusModifier}`} aria-label={`Pedido de ${cliente}`}>
       <header className="order-card__header">
         <h3 className="order-card__client">{cliente}</h3>
-        <span className="status">{estado}</span>
+        <span className={`status status--${statusModifier}`}>{estado}</span>
       </header>
 
       <ul className="order-card__items">
