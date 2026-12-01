@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getPendingOrders } from '../services/api.js';
+import { createOrder, getPendingOrders } from '../services/api.js';
 
 const LOAD_ERROR_MESSAGE = 'No se pudieron cargar los pedidos. Intentá de nuevo más tarde.';
 
@@ -34,5 +34,13 @@ export default function useOrders() {
     };
   }, []);
 
-  return { orders, status, error };
+  // Crea el pedido y lo agrega al final de los pendientes (orden de llegada).
+  // Si la API falla, el error se propaga para que el formulario lo muestre.
+  async function addOrder(orderData) {
+    const createdOrder = await createOrder(orderData);
+    setOrders((currentOrders) => [...currentOrders, createdOrder]);
+    return createdOrder;
+  }
+
+  return { orders, status, error, addOrder };
 }

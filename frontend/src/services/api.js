@@ -46,3 +46,8 @@ async function request(path, { method = 'GET', body } = {}) {
 export function getPendingOrders() {
   return request('/pedidos/pendientes');
 }
+
+// Solo se envían `cliente` e `items`: el total, el estado y la fecha los define el backend.
+export function createOrder({ cliente, items }) {
+  return request('/pedidos', { method: 'POST', body: { cliente, items } });
+}

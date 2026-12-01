@@ -1,11 +1,83 @@
-import { describe, it } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import OrderForm from './OrderForm.jsx';
+import * as api from '../services/api.js';
 
-// Tests de componente pendientes: se implementan junto con OrderForm.jsx, simulando src/services/api.js.
+// Se simula src/services/api.js. OrderForm no importa la API: recibe api.createOrder como `onSubmit`,
+// igual que en la app real recibe `addOrder` de useOrders (que llama a api.createOrder).
+vi.mock('../services/api.js', () => ({
+  getPendingOrders: vi.fn(),
+  getOrders: vi.fn(),
+  createOrder: vi.fn(),
+  updateOrderStatus: vi.fn(),
+}));
+
+const buildOrder = (overrides = {}) => ({
+  _id: '6745f1a2b3c4d5e6f7a8b9c0',
+  cliente: 'Ana',
+  items: [{ nombre: 'Pancho', cantidad: 2, precioUnitario: 1500 }],
+  total: 3000,
+  estado: 'recibido',
+  fecha: '2026-01-01T10:00:00.000Z',
+  ...overrides,
+});
+
+async function fillItem(user, position, { nombre, cantidad, precioUnitario }) {
+  await user.type(screen.getByLabelText(`Nombre del ítem ${position}`), nombre);
+  await user.type(screen.getByLabelText(`Cantidad del ítem ${position}`), cantidad);
+  await user.type(screen.getByLabelText(`Precio unitario del ítem ${position}`), precioUnitario);
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+});
 
 describe('OrderForm', () => {
   describe('FOOD-01 CA5: creación de pedido', () => {
-    it.todo('al completar cliente e ítem y enviar, llama a api.createOrder con { cliente, items } sin total');
-    it.todo('permite agregar un segundo ítem y envía ambos ítems');
+    it('al completar cliente e ítem y enviar, llama a api.createOrder con { cliente, items } sin total', async () => {
+      const user = userEvent.setup();
+      api.createOrder.mockResolvedValue(buildOrder());
+      render(<OrderForm onSubmit={api.createOrder} />);
+
+      await user.type(screen.getByLabelText('Cliente'), 'Ana');
+      await fillItem(user, 1, { nombre: 'Pancho', cantidad: '2', precioUnitario: '1500' });
+      await user.click(screen.getByRole('button', { name: 'Crear pedido' }));
+
+      expect(api.createOrder).toHaveBeenCalledTimes(1);
+      const sentOrder = api.createOrder.mock.calls[0][0];
+      expect(sentOrder).toEqual({
+        cliente: 'Ana',
+        items: [{ nombre: 'Pancho', cantidad: 2, precioUnitario: 1500 }],
+      });
+      expect(sentOrder).not.toHaveProperty('total');
+    });
+
+    it('permite agregar un segundo ítem y envía ambos ítems', async () => {
+      const user = userEvent.setup();
+      api.createOrder.mockResolvedValue(buildOrder());
+      render(<OrderForm onSubmit={api.createOrder} />);
+
+      expect(screen.queryByRole('button', { name: 'Quitar ítem 1' })).not.toBeInTheDocument();
+
+      await user.type(screen.getByLabelText('Cliente'), 'Ana');
+      await fillItem(user, 1, { nombre: 'Pancho', cantidad: '2', precioUnitario: '1500' });
+      await user.click(screen.getByRole('button', { name: 'Agregar ítem' }));
+      await fillItem(user, 2, { nombre: 'Gaseosa', cantidad: '1', precioUnitario: '800.5' });
+
+      expect(screen.getByRole('button', { name: 'Quitar ítem 1' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Quitar ítem 2' })).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Crear pedido' }));
+
+      expect(api.createOrder).toHaveBeenCalledTimes(1);
+      const sentOrder = api.createOrder.mock.calls[0][0];
+      expect(sentOrder.items).toEqual([
+        { nombre: 'Pancho', cantidad: 2, precioUnitario: 1500 },
+        { nombre: 'Gaseosa', cantidad: 1, precioUnitario: 800.5 },
+      ]);
+      expect(sentOrder).not.toHaveProperty('total');
+    });
   });
 
   describe('FOOD-05 CA3: validación antes de enviar', () => {

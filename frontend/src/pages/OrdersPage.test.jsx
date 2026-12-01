@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import OrdersPage from './OrdersPage.jsx';
 import * as api from '../services/api.js';
 
@@ -13,14 +14,70 @@ vi.mock('../services/api.js', () => ({
 
 const buildApiError = (message, code = 'INTERNAL_ERROR') => Object.assign(new Error(message), { code });
 
+const buildOrder = (overrides = {}) => ({
+  _id: '6745f1a2b3c4d5e6f7a8b9c0',
+  cliente: 'Ana',
+  items: [{ nombre: 'Pancho', cantidad: 2, precioUnitario: 1500 }],
+  total: 3000,
+  estado: 'recibido',
+  fecha: '2026-01-01T10:00:00.000Z',
+  ...overrides,
+});
+
 beforeEach(() => {
   vi.resetAllMocks();
 });
 
 describe('OrdersPage', () => {
   describe('FOOD-01 CA5: pedido creado visible y persistente', () => {
-    it.todo('cuando api.createOrder resuelve, el nuevo pedido aparece en la lista');
-    it.todo('al montarse de nuevo (simula recarga) obtiene los pedidos desde la API y los muestra');
+    it('cuando api.createOrder resuelve, el nuevo pedido aparece en la lista', async () => {
+      const user = userEvent.setup();
+      const existingOrder = buildOrder();
+      const createdOrder = buildOrder({
+        _id: '6745f1a2b3c4d5e6f7a8b9c1',
+        cliente: 'Beto',
+        items: [{ nombre: 'Hamburguesa', cantidad: 1, precioUnitario: 4200 }],
+        total: 4200,
+        fecha: '2026-01-01T10:05:00.000Z',
+      });
+      api.getPendingOrders.mockResolvedValue([existingOrder]);
+      api.createOrder.mockResolvedValue(createdOrder);
+
+      render(<OrdersPage />);
+      await screen.findByRole('article', { name: 'Pedido de Ana' });
+
+      await user.type(screen.getByLabelText('Cliente'), 'Beto');
+      await user.type(screen.getByLabelText('Nombre del ítem 1'), 'Hamburguesa');
+      await user.type(screen.getByLabelText('Cantidad del ítem 1'), '1');
+      await user.type(screen.getByLabelText('Precio unitario del ítem 1'), '4200');
+      await user.click(screen.getByRole('button', { name: 'Crear pedido' }));
+
+      expect(api.createOrder).toHaveBeenCalledWith({
+        cliente: 'Beto',
+        items: [{ nombre: 'Hamburguesa', cantidad: 1, precioUnitario: 4200 }],
+      });
+      expect(await screen.findByRole('article', { name: 'Pedido de Beto' })).toBeInTheDocument();
+      expect(screen.getByRole('article', { name: 'Pedido de Ana' })).toBeInTheDocument();
+      // Pendientes en orden de llegada: el pedido nuevo queda último.
+      const clientHeadings = screen.getAllByRole('heading', { level: 3 });
+      expect(clientHeadings.map((heading) => heading.textContent)).toEqual(['Ana', 'Beto']);
+      // El formulario queda listo para el próximo pedido.
+      expect(screen.getByLabelText('Cliente')).toHaveValue('');
+      expect(api.getPendingOrders).toHaveBeenCalledTimes(1);
+    });
+
+    it('al montarse de nuevo (simula recarga) obtiene los pedidos desde la API y los muestra', async () => {
+      api.getPendingOrders.mockResolvedValue([buildOrder()]);
+
+      const { unmount } = render(<OrdersPage />);
+      expect(await screen.findByRole('article', { name: 'Pedido de Ana' })).toBeInTheDocument();
+      unmount();
+
+      render(<OrdersPage />);
+
+      expect(await screen.findByRole('article', { name: 'Pedido de Ana' })).toBeInTheDocument();
+      expect(api.getPendingOrders).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('FOOD-02 CA4 y CA5: estados de la vista de pendientes', () => {

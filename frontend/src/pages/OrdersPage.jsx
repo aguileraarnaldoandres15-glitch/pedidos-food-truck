@@ -1,9 +1,10 @@
+import OrderForm from '../components/OrderForm.jsx';
 import OrderList from '../components/OrderList.jsx';
 import useOrders from '../hooks/useOrders.js';
 import './OrdersPage.css';
 
 export default function OrdersPage() {
-  const { orders, status, error } = useOrders();
+  const { orders, status, error, addOrder } = useOrders();
 
   let content;
   if (status === 'loading') {
@@ -26,6 +27,10 @@ export default function OrdersPage() {
 
   return (
     <div className="orders-page">
+      <div className="orders-page__form">
+        <OrderForm onSubmit={addOrder} />
+      </div>
+
       <section className="orders-page__list" aria-labelledby="orders-title">
         <h2 id="orders-title" className="orders-page__title">
           Pedidos pendientes
