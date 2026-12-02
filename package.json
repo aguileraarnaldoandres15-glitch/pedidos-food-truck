@@ -1,0 +1,18 @@
+{
+  "name": "pedidos-food-truck",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tests end-to-end y scripts de la raíz de Pedidos Food Truck",
+  "type": "module",
+  "scripts": {
+    "test:e2e": "playwright test -c e2e/playwright.config.js",
+    "test:all": "cd backend && npm test && cd .. && cd frontend && npm test && cd .. && npm run test:e2e"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "mongodb": "^7.9.1"
+  }
+}

@@ -2,16 +2,19 @@
 
 Casos de prueba derivados de los criterios de aceptación de las historias `FOOD-01` a `FOOD-05` del tablero de Trello **Pedidos Food Truck**.
 
-**Tipos:** U = unitario · I = integración backend · C = componente frontend · M = manual / E2E
+**Tipos:** U = unitario · I = integración backend · C = componente frontend · E = end-to-end con Playwright · M = revisión manual
 
-**Estado actual (cierre de la Clase 6):** todos los casos automatizados están implementados y en verde, sin `it.todo` pendientes en ninguna de las dos apps.
+**Estado actual (Clase 7):** todos los casos automatizados están implementados y en verde, sin `it.todo` pendientes. Los recorridos que antes eran manuales ahora se cubren con tests end-to-end.
 
-| App | Tipos | Resultado de `npm test` |
-|---|---|---|
-| `backend/` | U + I (base de datos en memoria) | 120/120 en verde |
-| `frontend/` | U (`validateOrderForm`, 34 tests) + C (29 tests: los 22 casos C del plan, 6 casos de concurrencia agregados tras la revisión y el test de `App`) | 63/63 en verde |
+| Suite | Tipos | Comando | Resultado |
+|---|---|---|---|
+| `backend/` | U + I (base de datos en memoria) | `npm test` (en `backend/`) | 120/120 en verde |
+| `frontend/` | U (`validateOrderForm`, 34 tests) + C (29 tests: los 22 casos C del plan, 6 casos de concurrencia agregados tras la revisión y el test de `App`) | `npm test` (en `frontend/`) | 63/63 en verde |
+| `e2e/` | E (Chromium, frontend + backend + MongoDB reales) | `npm run test:e2e` (en la raíz) | 5/5 en verde |
 
-Los tests de componentes simulan `src/services/api.js` con `vi.mock` y buscan elementos por rol, etiqueta y texto accesible. Quedan pendientes únicamente los recorridos M (manual / end-to-end) contra el backend real y MongoDB, planificados para la Clase 7.
+`npm run test:all` (en la raíz) corre las tres suites en secuencia y se detiene en la primera que falle.
+
+Los tests de componentes simulan `src/services/api.js` con `vi.mock` y buscan elementos por rol, etiqueta y texto accesible. Los tests e2e usan los mismos criterios de búsqueda sobre la app real.
 
 ## Decisiones de diseño fijadas por los tests
 
@@ -41,6 +44,11 @@ Los tests de componentes simulan `src/services/api.js` con `vi.mock` y buscan el
 | `frontend/src/components/OrderList.test.jsx` | C | detalle, estado diferenciado y botón avanzar |
 | `frontend/src/pages/OrdersPage.test.jsx` | C | cargando / vacío / error en ambas vistas, alternar vistas, creación, avance de estado, persistencia y concurrencia |
 | `frontend/src/App.test.jsx` | C | título de la aplicación (con `services/api.js` simulado) |
+| `e2e/create-order.spec.js` | E | `FOOD-01`: crear un pedido con varios ítems y persistencia al recargar |
+| `e2e/pending-orders.spec.js` | E | `FOOD-02`: pendientes sin entregados, en orden de llegada |
+| `e2e/advance-status.spec.js` | E | `FOOD-03`: avance paso a paso, persistencia y salida de pendientes |
+| `e2e/all-orders.spec.js` | E | `FOOD-04`: vista "Todos", orden descendente y etiquetas de estado diferenciadas |
+| `e2e/form-validation.spec.js` | E | `FOOD-05`: errores del formulario sin crear pedidos |
 
 ## Casos transversales a los validadores
 
@@ -93,7 +101,7 @@ Los tests de componentes simulan `src/services/api.js` con `vi.mock` y buscan el
 | CA5 | Formulario envía el pedido | completar cliente + ítem y enviar | se llama `api.createOrder` con `{cliente, items}` y sin `total` | C |
 | CA5 | Formulario con varios ítems | agregar un segundo ítem y enviar | `items` lleva 2 elementos | C |
 | CA5 | Pedido creado visible | `createOrder` resuelve | el pedido aparece en la lista | C |
-| CA5 | Persistencia al recargar | montar la página de nuevo (simula recarga) | se llama a `api` y se muestran los pedidos | C + M |
+| CA5 | Persistencia al recargar | montar la página de nuevo (simula recarga) / recargar el navegador | se llama a `api` y se muestran los pedidos | C + E |
 
 ## FOOD-02 · Pendientes en orden de llegada
 
@@ -135,7 +143,7 @@ Los tests de componentes simulan `src/services/api.js` con `vi.mock` y buscan el
 | CA5 | Sale de pendientes | avanzar a `entregado` en la vista de pendientes | el pedido deja de verse | C |
 | CA5 | Entregado sin botón | pedido `entregado` en el historial | no hay botón de avanzar | C |
 | CA5 | Error 400 visible | `updateOrderStatus` rechaza | se muestra `message` | C |
-| CA5 | Persistencia | avanzar y recargar | se mantiene el estado | M |
+| CA5 | Persistencia | avanzar y recargar | se mantiene el estado | E |
 
 ## FOOD-04 · Listado completo
 
@@ -145,7 +153,7 @@ Los tests de componentes simulan `src/services/api.js` con `vi.mock` y buscan el
 | CA1 | Orden por fecha descendente | pedidos insertados con fechas desordenadas | `data` ordenado del más reciente al más antiguo | I |
 | CA1 | Sin pedidos | DB vacía | `200`, `data: []` | I |
 | CA2 | Detalle y estado | lista con pedidos en distintos estados | se ven cliente, ítems, total, fecha y una etiqueta de estado distinta por pedido | C |
-| CA2 | Diferencia visual | revisión visual | cada estado se distingue a simple vista | M |
+| CA2 | Diferencia visual | colores calculados de cada etiqueta de estado | cada estado tiene una combinación propia de fondo y texto (E); la legibilidad final se confirma a simple vista (M) | E + M |
 | CA3 | Alternar vistas | clic en "Todos" y después en "Pendientes" | se llama `api.getOrders` / `api.getPendingOrders` y la lista cambia | C |
 | CA4 | Cargando / vacío / error | promesa pendiente / `[]` / rechazo | indicador / "todavía no hay pedidos" / `message` | C |
 
@@ -185,12 +193,32 @@ Surgieron de la auditoría con el subagente `revisor` (puntos 1 a 3). Cubren res
 | FOOD-01 CA5 | Sin duplicados | la lista de "Todos" ya trae el pedido recién creado | el pedido aparece una sola vez | C |
 | FOOD-03 CA5 | Avances en paralelo | avanzar dos pedidos antes de que responda el primero | cada botón queda deshabilitado hasta su propia respuesta | C |
 
-## Pendiente para la Clase 7 · recorridos manuales / end-to-end
+## Recorridos end-to-end (Clase 7)
 
-Los casos M se verifican contra el backend real y MongoDB:
+Un test por recorrido principal, en Chromium, con frontend, backend y MongoDB reales. Los pedidos de partida de `FOOD-02` a `FOOD-04` se insertan directamente en la base e2e con fechas fijas para que el orden sea determinista.
 
-- `FOOD-01` CA5 y `FOOD-03` CA5: el pedido creado y su nuevo estado persisten al recargar la página.
-- `FOOD-04` CA2: cada estado se distingue a simple vista (texto + color).
+| historia | recorrido | resultado esperado | archivo |
+|---|---|---|---|
+| FOOD-01 CA2 / CA5 | Crear "Ana" con 2 × Pancho ($1500) y 1 × Gaseosa ($800) desde el formulario y recargar | el pedido aparece en Pendientes con sus ítems, estado `recibido` y total $ 3.800,00; en la base e2e queda con `total: 3800`; sigue visible tras recargar | `create-order.spec.js` |
+| FOOD-02 CA1 / CA2 | Abrir la app con 3 pendientes (insertados desordenados) y 1 entregado | Pendientes muestra Ana, Beto, Caro en orden de fecha ascendente, cada uno con su estado, y no muestra el entregado | `pending-orders.spec.js` |
+| FOOD-03 CA5 | Avanzar `recibido` → `en preparación`, recargar, y seguir a `listo` → `entregado` | el estado persiste tras recargar; al entregarse sale de Pendientes ("No hay pedidos pendientes.") y en la base queda `entregado` | `advance-status.spec.js` |
+| FOOD-04 CA2 / CA3 | Cambiar a "Todos" con un pedido por estado y volver a "Pendientes" | "Todos" muestra los 4 del más reciente al más antiguo, con su etiqueta, colores distintos por estado y sin botón en el entregado; al volver, el entregado no aparece | `all-orders.spec.js` |
+| FOOD-05 CA3 | Enviar con cliente vacío y después con cantidad `0` y precio `-5` | se ven los mensajes junto a cada campo (descripción accesible del input), no sale ningún `POST /api/pedidos` y la base e2e queda con 0 pedidos | `form-validation.spec.js` |
+
+### Entorno e2e aislado
+
+| Aspecto | Valor |
+|---|---|
+| Configuración | `e2e/playwright.config.js` (solo Chromium, `workers: 1`, `fullyParallel: false`) |
+| Base de datos | `E2E_MONGODB_URI`, por defecto `mongodb://127.0.0.1:27017/pedidos-food-truck-e2e`. Si el nombre de la base no termina en `-e2e`, la configuración se cancela antes de levantar nada. |
+| Backend | `npm start` en el puerto `3001`, con `MONGODB_URI` de la base e2e, `CORS_ORIGIN=http://localhost:5174` y `DOTENV_OVERRIDE=false` (dotenv no pisa variables ya definidas, así que `backend/.env` no puede reemplazar la URI) |
+| Frontend | `npm run dev -- --port 5174 --strictPort`, con `VITE_API_URL=http://localhost:3001/api` (en Vite la variable del proceso tiene prioridad sobre `frontend/.env`) |
+| Servidores | Playwright los levanta con `webServer` y los cierra al terminar. `reuseExistingServer: false`: si un puerto está ocupado la ejecución falla en lugar de reutilizar un servidor de desarrollo. |
+| Limpieza | Fixture `cleanDb` (automático) que vacía la colección `pedidos` de la base e2e antes de cada test. El fixture `db` espera a que `GET /api/health` informe `db: "connected"` antes del primer test. |
+| Dependencias (raíz) | `@playwright/test` y `mongodb` (driver para preparar y verificar la base e2e) |
+| Resultados | `e2e/test-results/` y `e2e/playwright-report/`, ignorados en `.gitignore` |
+
+Para ver el navegador mientras corren: `npm run test:e2e -- --headed` (en la raíz).
 
 ## Base de datos para los tests de integración
 
