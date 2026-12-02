@@ -279,3 +279,47 @@ Prompts 17 Para el Historial:
 - `useOrders` lee la vista vigente con un `useRef`, descarta errores de acciones iniciadas en otra vista, vuelve a pedir la lista si se crea un pedido mientras carga, evita duplicados por `_id` y usa un `Set` de `advancingIds`.
 - `FieldError.jsx` extraído; `api.js` valida que el body sea un objeto y normaliza/valida `VITE_API_URL`; `format.js` devuelve "Fecha no disponible"; contraste AA con `#4b5563`; precio con `min="0.01"`.
 - Resultado: 63/63 tests en verde y `npm run build` compilando, sin modificar tests existentes.
+
+
+# Integración full-stack y E2E 
+
+Prompts 18 Para el Historial:
+## Prompt 18 · Verificación del proyecto para la integración full-stack
+**Herramienta:** Claude Code (VS Code)  
+**Rama:** `main`
+
+**Prompt utilizado:**
+> Verificá el estado del proyecto para la integración full-stack y los tests end-to-end (Clase 7). No modifiques ningún archivo ni toques Trello. [...] Ejecutá `npm test` en `backend/` y en `frontend/` [...], revisá los `.env`, el `.gitignore`, los `.env.example`, el CORS, el historial de Git de los `.env`, la rama actual y si tengo instalado `gh`. Cerrá cualquier proceso que quede corriendo.
+
+**Verificación realizada:**
+- 120/120 tests del backend y 63/63 del frontend en verde.
+- `.env` presentes, con todas las variables definidas e ignorados por Git; `.env.example` completos; CORS configurado para `http://localhost:5173`; ningún `.env` en el historial.
+- Rama `main` sin cambios pendientes. `gh` (GitHub CLI) no está instalado.
+
+Prompts 19 Para el Historial:
+## Prompt 19 · Plan de tests end-to-end con Playwright
+**Herramienta:** Claude Code (VS Code)  
+**Rama:** `main`
+
+**Prompt utilizado:**
+> Agregar tests end-to-end con Playwright que prueben los recorridos principales de las historias `FOOD-01` a `FOOD-05` con frontend, backend y MongoDB reales funcionando juntos en un navegador real. [...] Base de datos aislada (`pedidos-food-truck-e2e`) configurada por variable de entorno [...]. Mostrame el plan completo y esperá mi aprobación antes de instalar Playwright o escribir archivos.
+
+**Plan revisado y ajustes aplicados antes de aprobar:**
+- El MCP de Trello no conectó: el plan se armó con `docs/test-plan.md` y el código real; decidí no reconectarlo hasta después del PR.
+- Claude verificó que dotenv 18 no pisa variables ya definidas (salvo con `DOTENV_OVERRIDE`) y que Vite prioriza las variables del proceso sobre `frontend/.env`.
+- Aprobé puertos propios para e2e (backend `3001`, frontend `5174`) con `reuseExistingServer: false`, para no reutilizar nunca un servidor de desarrollo conectado a `pedidos-food-truck`.
+- Aprobé `@playwright/test` y `mongodb` en la raíz (el driver hace falta para vaciar y cargar la base e2e, porque la API no tiene endpoint de borrado) y la descarga de Chromium.
+
+Prompts 20 Para el Historial:
+## Prompt 20 · Implementación de los tests end-to-end
+**Herramienta:** Claude Code (VS Code)  
+**Rama:** `main` (sin commits todavía)
+
+**Prompt utilizado:**
+> Apruebo el plan completo [...]. No toques nada en `backend/`, `frontend/` ni los tests existentes. Si algún test e2e falla, no modifiques el test para hacerlo pasar: diagnosticá primero si el problema está en el código o en el test [...]. Al terminar, corré `npm run test:e2e` y después `npm run test:all` [...].
+
+**Decisiones aplicadas:**
+- `e2e/` con `playwright.config.js`, fixtures `db` (espera `db: "connected"` en `/api/health`) y `cleanDb` (vacía `pedidos` antes de cada test), y un spec por historia buscando por rol, etiqueta y texto accesible.
+- La URI e2e se rechaza si el nombre de la base no termina en `-e2e` (verificado: con `pedidos-food-truck` Playwright no arranca).
+- Los 5 e2e pasaron en el primer intento. `test:all` falló al principio en el backend: con `npm test --prefix backend`, npm fija `INIT_CWD` en la raíz y `mongodb-memory-server` buscaba el binario en la caché de la raíz y empezaba a descargarlo (timeout del `beforeAll`). No era un error del código ni de los tests: se corrigió el script para entrar con `cd` a cada app.
+- Resultado: 120/120 backend, 63/63 frontend y 5/5 e2e en verde con `npm run test:all`, sin cambios en `backend/`, `frontend/` ni en los tests existentes.
