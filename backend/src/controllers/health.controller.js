@@ -1,5 +1,6 @@
 import { getHealthStatus } from '../services/health.service.js';
 
-export function getHealth(req, res) {
-  res.status(200).json({ data: getHealthStatus() });
+export async function getHealth(req, res) {
+  const health = await getHealthStatus();
+  res.status(200).json({ data: health });
 }

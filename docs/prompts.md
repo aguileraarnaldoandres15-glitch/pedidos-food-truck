@@ -323,3 +323,49 @@ Prompts 20 Para el Historial:
 - La URI e2e se rechaza si el nombre de la base no termina en `-e2e` (verificado: con `pedidos-food-truck` Playwright no arranca).
 - Los 5 e2e pasaron en el primer intento. `test:all` falló al principio en el backend: con `npm test --prefix backend`, npm fija `INIT_CWD` en la raíz y `mongodb-memory-server` buscaba el binario en la caché de la raíz y empezaba a descargarlo (timeout del `beforeAll`). No era un error del código ni de los tests: se corrigió el script para entrar con `cd` a cada app.
 - Resultado: 120/120 backend, 63/63 frontend y 5/5 e2e en verde con `npm run test:all`, sin cambios en `backend/`, `frontend/` ni en los tests existentes.
+
+# Deploy en Vercel
+
+Prompts 21 Para el Historial:
+## Prompt 21 · Revisión del proyecto para publicar en Vercel con MongoDB Atlas
+**Herramienta:** Claude Code (VS Code)  
+**Rama:** `main`
+
+**Prompt utilizado:**
+> Revisá si el proyecto está listo para publicarse en producción en Vercel (como dos proyectos separados: `frontend/` y `backend/`) con MongoDB Atlas. No modifiques ningún archivo, no ejecutes comandos de Git que cambien el estado ni toques Trello. [...] Buscá URLs, puertos o credenciales fijas [...], verificá las variables de entorno y los `.env.example`, revisá en el historial de Git que nunca se haya subido un `.env` ni ningún secreto, revisá cómo se conecta `backend/` a MongoDB [...] y ejecutá `npm run test:all`. Decime qué habría que cambiar antes de publicar, ordenado por importancia.
+
+**Verificación realizada:**
+- Sin credenciales en el código. Únicos valores fijos: los defaults de `PORT` y `CORS_ORIGIN` en `env.js`. Ningún `.env` ni secreto en los 19 commits del historial (todas las ramas).
+- Claude consultó la documentación vigente de Vercel para Express: detecta `app`, `index` o `server` en la raíz o en `src/`, sin prioridad documentada. El backend tenía dos candidatos (`src/app.js` sin conexión a la base y `src/server.js`).
+- `connectDB` se llamaba una sola vez al arrancar, sin reintentos: en serverless una instancia podía quedar sin base hasta reciclarse.
+- `test:all`: 120/120 backend, 63/63 frontend y 5/5 e2e en verde.
+
+Prompts 22 Para el Historial:
+## Prompt 22 · Plan de preparación para el deploy en Vercel
+**Herramienta:** Claude Code (VS Code)  
+**Rama:** `chore/deploy-vercel`
+
+**Prompt utilizado:**
+> Armá un plan concreto para resolver los puntos 1, 2, 4 y 6 de tu informe [...]: punto de entrada inequívoco (sin tocar `server.js` como arranque local), `connectDB` que reutilice la conexión si `readyState === 1`, reutilice la promesa en curso y reintente si falló; conexión asegurada antes de `/api/pedidos` y en `GET /api/health`; `CORS_ORIGIN` con uno o varios orígenes; validación de variables críticas en producción; `.env.example` completos; verificación del build del frontend y tabla de variables para Vercel. Mostrame el plan primero y esperá mi aprobación.
+
+**Plan revisado y ajustes aplicados antes de aprobar:**
+- Claude verificó que la documentación de Vercel no permite fijar el archivo de entrada ni define qué pasa con varios candidatos, y que la de `.vercelignore` no aclara si aplica a deploys desde GitHub.
+- Elegí la **opción A**: `src/app.js` como punto de entrada, conexión asegurada dentro de la app (funciona igual si Vercel eligiera `server.js`) y `backend/.vercelignore` excluyendo `src/server.js`, que no se modifica.
+- Sin conexión a la base se mantiene `500 INTERNAL_ERROR` para no alterar el contrato de `docs/api.md`.
+- Aprobé 3 archivos de tests nuevos, la actualización de `docs/api.md` y `backend/CLAUDE.md` y el registro de estos prompts. Sin librerías nuevas (se descartó `@vercel/functions`).
+
+Prompts 23 Para el Historial:
+## Prompt 23 · Implementación de la preparación para el deploy
+**Herramienta:** Claude Code (VS Code)  
+**Rama:** `chore/deploy-vercel` (sin commits todavía)
+
+**Prompt utilizado:**
+> Apruebo el plan completo [...]. No instales ninguna librería, no cambies reglas de negocio ni modifiques los tests existentes. Al terminar, ejecutá `npm run test:all` y la verificación de compilación de `frontend/` en carpeta temporal buscando que no quede ningún `localhost` y que figure la URL de ejemplo.
+
+**Decisiones aplicadas:**
+- `config/db.js`: `connectDB` reutiliza la conexión abierta (`readyState === 1`, también la de `mongodb-memory-server`), comparte el intento en curso, reintenta si el anterior falló y nunca rechaza ni registra la URI.
+- `middlewares/database.middleware.js` (`requireDatabase`) montado en `/api/pedidos`; `GET /api/health` intenta conectar y responde siempre `200` con `db: "connected" | "disconnected"`.
+- `config/env.js`: `parseOrigins` (uno o varios orígenes por coma) y validación de `MONGODB_URI` y `CORS_ORIGIN` con `NODE_ENV=production` o `VERCEL=1`, nombrando solo las variables que faltan.
+- `.env.example` del backend y del frontend con formatos de ejemplo (local, Atlas y Vercel), aviso de no versionar secretos y `E2E_MONGODB_URI` documentada como opcional.
+- Un test nuevo falló al principio: `vi.resetModules()` volvía a registrar el modelo `Pedido` en la instancia única de Mongoose (`OverwriteModelError`). Era un problema del test nuevo, no del código: se corrigió quitando el modelo antes de recargar la app.
+- Resultado: 146/146 backend (26 tests nuevos), 63/63 frontend y 5/5 e2e en verde con `npm run test:all`. El build del frontend con `VITE_API_URL` de ejemplo no contiene `localhost` y sí la URL de ejemplo.
