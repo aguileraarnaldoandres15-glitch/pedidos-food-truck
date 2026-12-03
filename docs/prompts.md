@@ -369,3 +369,18 @@ Prompts 23 Para el Historial:
 - `.env.example` del backend y del frontend con formatos de ejemplo (local, Atlas y Vercel), aviso de no versionar secretos y `E2E_MONGODB_URI` documentada como opcional.
 - Un test nuevo falló al principio: `vi.resetModules()` volvía a registrar el modelo `Pedido` en la instancia única de Mongoose (`OverwriteModelError`). Era un problema del test nuevo, no del código: se corrigió quitando el modelo antes de recargar la app.
 - Resultado: 146/146 backend (26 tests nuevos), 63/63 frontend y 5/5 e2e en verde con `npm run test:all`. El build del frontend con `VITE_API_URL` de ejemplo no contiene `localhost` y sí la URL de ejemplo.
+
+# Entrega final
+
+Prompts 24 Para el Historial:
+## Prompt 24 · Documentación de cierre (README, reflexión y bitácora)
+**Herramienta:** Claude Code (VS Code)  
+**Rama:** `docs/entrega-final`
+
+**Prompt utilizado:**
+> El despliegue en producción ya está funcionando y verificado con pruebas de humo [...]. Necesito cerrar la documentación del proyecto en la rama `docs/entrega-final`: actualizar `README.md` en la raíz [...], crear o completar `docs/reflexion.md` con una reflexión técnica concreta y honesta sobre el proceso completo [...] y registrar esta etapa final en `docs/prompts.md`. No modifiques código de la app ni tests, no agregues secretos ni URLs con credenciales, y no ejecutes comandos de Git ni toques Trello.
+
+**Decisiones aplicadas:**
+- `README.md` nuevo en la raíz: descripción, enlaces a producción (frontend, API y `/api/health`), stack, árbol del monorepo, instalación y ejecución en local, tabla de suites (`npm run test:all`: 214/214 = 146 backend + 63 frontend + 5 E2E), variables de entorno de backend, frontend y E2E con formatos de ejemplo para local y Vercel, y notas de deploy.
+- `docs/reflexion.md` nuevo, en tres partes: método de trabajo (especificaciones previas, tests con Vitest y Playwright, ramas, PRs y subagente `revisor`), aprendizajes del paso a serverless (conexión reutilizable, CORS multi-origen, base aislada con usuario `readWrite` dedicado, `MongoParseError` y URL de preview congelada) y mejoras para una próxima iteración.
+- Los datos salieron de los `package.json`, los `.env.example`, `backend/src/config/`, `e2e/` y esta bitácora. No se modificó código de la app, tests ni `docs/api.md`.

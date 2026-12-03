@@ -26,7 +26,7 @@ Documentación del contrato real de la API del backend (`backend/`). Se toma com
 | Aspecto | Valor |
 | --- | --- |
 | Base URL (local) | `http://localhost:3000/api` |
-| Base URL (Vercel) | `https://<backend>.vercel.app/api` |
+| Base URL (Vercel) | `https://pedidos-food-truck-app.vercel.app/api` |
 | Puerto | Variable de entorno `PORT` (por defecto `3000`; en Vercel no se usa) |
 | CORS | Uno o varios orígenes permitidos separados por coma, variable `CORS_ORIGIN` (fuera de producción, por defecto `http://localhost:5173`) |
 | Configuración obligatoria en producción | Con `NODE_ENV=production` o en Vercel, la API no arranca si falta `MONGODB_URI` o `CORS_ORIGIN`, y el error nombra solo las variables que faltan |
