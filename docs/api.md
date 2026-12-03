@@ -1,6 +1,6 @@
 # Contrato de la API — Pedidos Food Truck
 
-Documentación del contrato real de la API del backend (`backend/`). Se toma como fuente de verdad el código implementado y los tests de integración (`health.routes.test.js` y `orders.routes.test.js`).
+Documentación del contrato real de la API del backend (`backend/`). Se toma como fuente de verdad el código implementado y los tests de integración (`health.routes.test.js`, `orders.routes.test.js` y `database.middleware.test.js`).
 
 ## Índice
 
@@ -26,8 +26,10 @@ Documentación del contrato real de la API del backend (`backend/`). Se toma com
 | Aspecto | Valor |
 | --- | --- |
 | Base URL (local) | `http://localhost:3000/api` |
-| Puerto | Variable de entorno `PORT` (por defecto `3000`) |
-| CORS | Un único origen permitido, variable `CORS_ORIGIN` (por defecto `http://localhost:5173`) |
+| Base URL (Vercel) | `https://<backend>.vercel.app/api` |
+| Puerto | Variable de entorno `PORT` (por defecto `3000`; en Vercel no se usa) |
+| CORS | Uno o varios orígenes permitidos separados por coma, variable `CORS_ORIGIN` (fuera de producción, por defecto `http://localhost:5173`) |
+| Configuración obligatoria en producción | Con `NODE_ENV=production` o en Vercel, la API no arranca si falta `MONGODB_URI` o `CORS_ORIGIN`, y el error nombra solo las variables que faltan |
 | Formato | JSON en requests y responses |
 | Autenticación | No tiene |
 | Paginación, filtros y query params | No tiene ningún endpoint |
@@ -161,7 +163,7 @@ Transiciones rechazadas (todas responden `400 INVALID_TRANSITION`):
 
 ### 6.1 `GET /api/health`
 
-Informa si la API está funcionando y si hay conexión con MongoDB. No consulta la base de datos: solo lee el estado de la conexión.
+Informa si la API está funcionando y si hay conexión con MongoDB. Si todavía no hay conexión, primero intenta conectarse: reutiliza la conexión abierta o el intento en curso, o reintenta si el anterior falló. No consulta datos de la base.
 
 **Request**
 
@@ -187,7 +189,7 @@ Sin body.
 | `status` | Siempre `"ok"` |
 | `db` | `"connected"` si hay conexión con MongoDB; `"disconnected"` en cualquier otro caso |
 
-La API responde `200` aunque MongoDB no esté conectado. En ese caso `db` vale `"disconnected"`.
+La API responde `200` aunque MongoDB no esté conectado o el intento de conexión falle. En ese caso `db` vale `"disconnected"`. El intento de conexión espera como máximo unos 5 segundos (`serverSelectionTimeoutMS`), y responde de inmediato si falta `MONGODB_URI`.
 
 **Errores posibles**
 
@@ -637,5 +639,5 @@ El JSON malformado se detecta antes de todo esto, al parsear el body, y responde
 - **Otros errores de `express.json()`.** Solo el JSON malformado (`entity.parse.failed`) se traduce a `400 VALIDATION_ERROR`. Los demás errores 4xx del parser, como un payload mayor a 100kb o un charset no soportado, hoy responden `500 INTERNAL_ERROR`.
 - **Body sin `Content-Type: application/json`.** El body no se parsea. En `POST /api/pedidos` responde `400 VALIDATION_ERROR` con `Los datos del pedido deben enviarse como un objeto`, y en `PATCH /api/pedidos/:id/estado` responde `400 VALIDATION_ERROR` con `El estado es obligatorio y debe ser un texto`.
 - **Estado desconocido.** Un `estado` con un texto que no es ninguno de los 4 estados válidos responde `INVALID_TRANSITION`, no `VALIDATION_ERROR`.
-- **MongoDB desconectado.** `GET /api/health` sigue respondiendo `200` con `db: "disconnected"`, pero los endpoints de pedidos fallan y responden `500 INTERNAL_ERROR` después del timeout de Mongoose. Este comportamiento no está cubierto por tests de integración.
+- **MongoDB desconectado.** Antes de cada request a `/api/pedidos` la API asegura la conexión: reutiliza la conexión abierta, comparte el intento en curso o reintenta si el anterior falló. Si no logra conectarse (en unos 5 segundos como máximo, o de inmediato si falta `MONGODB_URI`), responde `500 INTERNAL_ERROR` sin ejecutar el endpoint. `GET /api/health` sigue respondiendo `200` con `db: "disconnected"`. Cubierto por `database.middleware.test.js`.
 - **Funcionalidades no disponibles.** No hay endpoints para obtener un pedido por `id`, editar sus datos o eliminarlo. Tampoco hay paginación, filtros ni autenticación.

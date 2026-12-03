@@ -1,0 +1,4 @@
+# Vercel detecta la app Express en src/app.js (exporta la app por defecto).
+# src/server.js solo levanta la API en local (npm run dev / npm start): se excluye
+# para que Vercel no encuentre dos puntos de entrada posibles.
+/src/server.js

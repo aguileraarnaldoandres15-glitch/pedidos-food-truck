@@ -5,8 +5,8 @@
 - `controllers/`: lee la request, llama al service y arma la respuesta HTTP.
 - `services/`: lógica de negocio, validaciones de dominio y acceso a datos. No conoce `req` ni `res`.
 - `models/`: esquemas de Mongoose.
-- `middlewares/`: manejo centralizado de errores (`error.middleware.js`).
-- `config/`: configuración y conexión a MongoDB.
+- `middlewares/`: manejo centralizado de errores (`error.middleware.js`) y conexión asegurada a MongoDB antes de `/api/pedidos` (`database.middleware.js`).
+- `config/`: configuración (`env.js`) y conexión a MongoDB (`db.js`), reutilizable entre requests: necesaria en Vercel.
 - `utils/`: funciones puras de dominio (validación de pedido, cálculo de total y transición de estados) y errores de dominio (`appError.js`: clase `AppError` con status HTTP y código del contrato), sin acceso a datos ni a `req`/`res`.
 
 ## Validación y reglas de dominio
@@ -24,7 +24,8 @@
 
 ## Otros
 - ESM (`import`/`export`), `async`/`await`, sin `console.log` de datos sensibles.
-- Variables en `.env` (documentadas en `.env.example`): `PORT`, `MONGODB_URI`, `CORS_ORIGIN`.
+- Variables en `.env` (documentadas en `.env.example`): `PORT`, `MONGODB_URI`, `CORS_ORIGIN` (uno o varios orígenes separados por coma). En producción (`NODE_ENV=production` o Vercel) `MONGODB_URI` y `CORS_ORIGIN` son obligatorias.
+- Deploy en Vercel: el punto de entrada es `src/app.js` (exporta la app por defecto). `src/server.js` solo levanta la API en local y está excluido en `.vercelignore`.
 - Incluir `GET /api/health` informando el estado de la base (`connected` | `disconnected`).
 - Tests con Vitest + `supertest` sobre `app` y base de datos aislada en memoria.
 - Comandos: `npm run dev` y `npm test`.
